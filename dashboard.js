@@ -99,6 +99,7 @@
     let h = '<div class="filtros"><select id="sede"><option value="">Todas las sedes</option>' + d.sedes.map(s => '<option value="' + esc(s.sede_id) + '"' + (D.sede === String(s.sede_id) ? ' selected' : '') + '>' + esc(s.nombre) + '</option>').join('') + '</select>' +
       '<input type="date" id="desde" value="' + d.desde + '"> a <input type="date" id="hasta" value="' + d.hasta + '"><button id="ver">Ver</button><button class="sec" data-r="1">Hoy</button><button class="sec" data-r="7">7 días</button><button class="sec" data-r="30">30 días</button>' +
       '<span class="ayuda">Actualizado ' + hora(d.ahora) + ' · ' + esc(d.usuario) + '</span></div>';
+    if (D.aviso) { h += '<div class="aviso ok">' + esc(D.aviso) + '</div>'; D.aviso = ''; }
     h += '<div class="kpis"><div class="kpi"><b>' + pct(r.pct_cumplimiento) + '</b><span>Cumplimiento · ' + r.hechas + ' de ' + r.total + ' tareas hechas o ya vencidas</span></div><div class="kpi"><b>' + pct(r.pct_a_tiempo) + '</b><span>Hechas a tiempo</span></div>' +
       '<div class="kpi"><b>' + pct(r.pct_calidad) + '</b><span>En buen estado (B, Sí o en rango)</span></div><div class="kpi"><b>' + ejec.filter(e => e.estado === 'CERRADA' && e.cerrada_por !== 'Sistema').length + ' / ' + ejec.length + '</b><span>Checklists cerrados por el equipo</span></div>' +
       '<div class="kpi"><b style="color:' + (abiertas ? 'var(--rojo)' : 'inherit') + '">' + abiertas + '</b><span>Alertas abiertas</span></div></div>';
@@ -116,10 +117,12 @@
         '</td><td class="n">' + pct(x.hechas ? Math.round(1000 * x.a_tiempo / x.hechas) / 10 : '') + '</td><td class="n">' + pct(x.pct_calidad) + '</td><td class="n">' + (tarde[x.clave] || 0) + '</td></tr>'), ['', 'n', 'n', 'n', 'n', 'n', 'n']);
     }
     h += '</div>';
-    h += '<h2>Checklists del período (toca uno para ver quién respondió cada tarea)</h2><div class="caja">' + tabla(['Fecha', 'Sede', 'Checklist', 'Turno', 'Estado', 'Plazo', 'Cumplimiento', 'A tiempo', 'Inicio', 'Cierre', 'Cerrado por', 'PDF', 'Correo'],
+    const defin = ejec.filter(e => e.finalizada === 'SI');
+    h += '<h2>Checklists del período (toca uno para ver quién respondió cada tarea)</h2><div class="caja">' + (d.admin && defin.length ? '<p style="margin:0 0 10px"><button class="rojo" id="borrarTodo">Eliminar los ' + defin.length + ' checklists ya cerrados del período…</button> <span class="ayuda">Solo lo ve un Administrador. Queda registrado quién eliminó.</span></p>' : '') +
+      tabla(['Fecha', 'Sede', 'Checklist', 'Turno', 'Estado', 'Plazo', 'Cumplimiento', 'A tiempo', 'Inicio', 'Cierre', 'Cerrado por', 'PDF', 'Correo'].concat(d.admin ? [''] : []),
       ejec.slice().sort((a, b) => (b.fecha + b.envio_programado).localeCompare(a.fecha + a.envio_programado)).map(e => '<tr class="clic" data-ejec="' + esc(e.ejecucion_id) + '"><td>' + fechaCorta(e.fecha) + '</td><td>' + esc(nomSede[e.sede_id]) + '</td><td><b>' + esc(e.plantilla) + '</b></td><td>' + esc(e.turno) +
         '</td><td>' + chipEstado(e.estado === 'ABIERTA' ? 'PENDIENTE' : e.estado) + '</td><td>' + chipPlazo(e) + '</td><td class="n">' + barra(e.pct_cumplimiento === '' ? '' : Number(e.pct_cumplimiento)) + '<b>' + pct(e.pct_cumplimiento) + '</b> (' + (e.hechas || 0) + '/' + e.total + ')</td><td class="n">' + pct(e.pct_a_tiempo) +
-        '</td><td>' + hora(e.inicio) + '</td><td>' + hora(e.cierre) + '</td><td>' + esc(e.cerrada_por || '') + '</td><td>' + (e.pdf_evidencia_id ? '<button class="mini sec" data-pdf="' + esc(e.pdf_evidencia_id) + '">PDF' + (Number(e.informe_version) > 1 ? ' v' + esc(e.informe_version) : '') + '</button>' : '') + '</td><td title="' + esc(e.correo_resultado || '') + '">' + (e.correo_enviado_en ? 'Enviado ' + hora(e.correo_enviado_en) : /^ERROR/.test(e.correo_resultado || '') ? '<span class="chip c-mal">Error</span>' : '') + '</td></tr>'), ['', '', '', '', '', '', 'n', 'n']) + '</div>';
+        '</td><td>' + hora(e.inicio) + '</td><td>' + hora(e.cierre) + '</td><td>' + esc(e.cerrada_por || '') + '</td><td>' + (e.pdf_evidencia_id ? '<button class="mini sec" data-pdf="' + esc(e.pdf_evidencia_id) + '">PDF' + (Number(e.informe_version) > 1 ? ' v' + esc(e.informe_version) : '') + '</button>' : '') + '</td><td title="' + esc(e.correo_resultado || '') + '">' + (e.correo_enviado_en ? 'Enviado ' + hora(e.correo_enviado_en) : /^ERROR/.test(e.correo_resultado || '') ? '<span class="chip c-mal">Error</span>' : '') + '</td>' + (d.admin ? '<td>' + (e.finalizada === 'SI' ? '<button class="mini rojo" data-borrar="' + esc(e.ejecucion_id) + '" title="Eliminar este checklist y todo lo que registró">Eliminar</button>' : '') + '</td>' : '') + '</tr>'), ['', '', '', '', '', '', 'n', 'n']) + '</div>';
     h += vCamaras(nomSede);
     h += '<h2>Alertas</h2><div class="caja">' + tabla(['Creada', 'Sede', 'Tipo', 'Detalle', 'Estado', 'Nivel', 'Se hizo cargo', 'Resuelta por', 'Min. hasta resolver'], alertas.map(a => {
       const min = a.resuelta_en ? Math.round((new Date(a.resuelta_en) - new Date(a.creada_en)) / 60000) : '';
@@ -127,6 +130,30 @@
         '</td><td>' + esc(a.reconocida_por || '') + '</td><td>' + esc(a.resuelta_por || '') + (a.resuelta_via && a.resuelta_via !== 'INFORMATIVA' ? ' <span class="ayuda">(' + ({ BOTON: 'botón', LECTURA: 'nueva lectura', AUTOMATICA: 'automática', CORRECCION: 'corrección', COMPLETADO: 'se completó' }[a.resuelta_via] || '') + ')</span>' : '') + '</td><td class="n">' + min + '</td></tr>';
     })) + '</div><div id="modal"></div>';
     main.innerHTML = h;
+  }
+  /* ---------- Eliminar checklists respondidos (solo Administrador; el servidor rechaza a cualquier otro) ---------- */
+  function pedirBorrado(ids, titulo) {
+    D.borrar = ids;
+    document.querySelector('#modal').innerHTML = '<div class="modal"><div style="width:560px"><h2 style="margin:0 0 8px;color:var(--rojo)">' + esc(titulo) + '</h2>' +
+      '<p>Se eliminan los checklists con sus tareas, respuestas, fotos, informes y alertas. <b>No se puede deshacer.</b> La configuración (checklists, tareas, cámaras, personas) no se toca. Queda registrado quién eliminó y cuándo.</p>' +
+      '<p><label><input type="checkbox" id="bResp" checked> Antes, dejar en Drive una copia de respaldo de toda la hoja de datos</label><br><label><input type="checkbox" id="bPap" checked> Enviar las fotos y los PDF a la papelera de Drive (recuperables 30 días)</label></p>' +
+      '<p>Para confirmar, escribe <b>ELIMINAR</b>: <input id="bConf" autocomplete="off" style="width:140px"></p><div id="bEst" class="ayuda"></div>' +
+      '<p style="display:flex;gap:8px;justify-content:flex-end;margin:12px 0 0"><button class="sec" data-cerrar="1">Cancelar</button><button class="rojo" id="bOk" disabled>Eliminar ' + ids.length + (ids.length === 1 ? ' checklist' : ' checklists') + '</button></p></div></div>';
+    const c = document.querySelector('#bConf'); c.oninput = () => { document.querySelector('#bOk').disabled = c.value.trim().toUpperCase() !== 'ELIMINAR'; }; c.focus();
+  }
+  async function borrar() {
+    const ids = D.borrar || [], est = document.querySelector('#bEst'), ok = document.querySelector('#bOk'), ver = t => { est.innerHTML = t; };
+    ok.disabled = true; document.querySelector('#bConf').disabled = true; let respaldo = '';
+    try {
+      if (document.querySelector('#bResp').checked) { ver('Haciendo la copia de respaldo…'); const r = await api({ action: 'admin_respaldo' }); if (!r.ok) throw new Error('no se pudo hacer el respaldo: ' + r.error); respaldo = r.nombre; }
+      if (document.querySelector('#bPap').checked) {
+        let total = 0;
+        for (let v = 0; v < 200; v++) { ver('Enviando archivos a la papelera de Drive… ' + total); const r = await api({ action: 'admin_borrar', paso: 'archivos', ejecucion_ids: ids }); if (!r.ok) throw new Error(r.error); total += r.enviados; if (!r.quedan) break; }
+      }
+      ver('Eliminando los registros…'); const r = await api({ action: 'admin_borrar', paso: 'registros', ejecucion_ids: ids, respaldo }); if (!r.ok) throw new Error(r.error);
+      D.aviso = 'Se eliminaron ' + r.eliminados + (r.eliminados === 1 ? ' checklist' : ' checklists') + ' (' + r.respuestas + ' respuestas, ' + r.evidencias + ' fotos y PDF, ' + r.alertas + ' alertas).' + (respaldo ? ' Respaldo en Drive: "' + respaldo + '".' : '') + (r.omitidos.length ? ' ' + r.omitidos.length + ' no se eliminaron porque siguen abiertos.' : '');
+      D.borrar = null; await cargar();
+    } catch (e) { ver('<span style="color:var(--rojo)"><b>No se completó:</b> ' + esc(e.message) + '</span>'); ok.disabled = false; }
   }
   function detalle(id) {
     const d = D.datos, e = d.ejecuciones.find(x => x.ejecucion_id === id), l = d.instancias.filter(i => i.ejecucion_id === id);
@@ -172,6 +199,9 @@
   }
   main.addEventListener('click', e => {
     const t = e.target, q = s => t.closest(s);
+    if (t.dataset.borrar) { const e = D.datos.ejecuciones.find(x => x.ejecucion_id === t.dataset.borrar); return pedirBorrado([t.dataset.borrar], 'Eliminar ' + e.plantilla + ' del ' + fechaCorta(e.fecha)); }
+    if (t.id === 'borrarTodo') { const ids = D.datos.ejecuciones.filter(e => (!D.sede || String(e.sede_id) === D.sede) && e.finalizada === 'SI').map(e => e.ejecucion_id); return pedirBorrado(ids, 'Eliminar los ' + ids.length + ' checklists cerrados del ' + fechaCorta(D.datos.desde) + ' al ' + fechaCorta(D.datos.hasta)); }
+    if (t.id === 'bOk') return borrar();
     if (t.dataset.hist) return verHistorial(t.dataset.hist);
     if (t.dataset.fotos) return verFotos(t.dataset.fotos);
     if (t.id === 'ver') { D.desde = document.querySelector('#desde').value; D.hasta = document.querySelector('#hasta').value; return cargar(); }

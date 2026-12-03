@@ -132,6 +132,7 @@ var Core = (function () {
             disponible_desde: iso(cada ? mas(prog, -Math.max(tol, 15)) : v.envio),
             programada_para: iso(prog), vence_a: iso(vence),
             estado: 'PENDIENTE', minutos_atraso: '', origen: 'PLAN', respuesta_id: '',
+            sin_hora: sinHora ? 'SI' : '', // sin hora de término propia: nunca queda "con atraso"
           });
         });
       });
@@ -172,7 +173,7 @@ var Core = (function () {
     r.instancia_id = baseId + '~R' + (k + 1);
     r.texto = 'RELECTURA · ' + String(inst.texto).replace(/^RELECTURA · /, ''); r.origen = 'RELECTURA'; r.critica = 'SI'; r.orden = Number(inst.orden) + 0.1;
     r.disponible_desde = iso(base); r.programada_para = iso(mas(base, minRelectura)); r.vence_a = iso(mas(base, minEscala));
-    r.estado = 'PENDIENTE'; r.minutos_atraso = ''; r.respuesta_id = '';
+    r.estado = 'PENDIENTE'; r.minutos_atraso = ''; r.respuesta_id = ''; r.sin_hora = ''; // la relectura sí tiene hora
     delete r.valor; delete r.usuario; delete r.comentario; delete r.capturado_en; delete r._fila;
     return r;
   }
@@ -180,6 +181,7 @@ var Core = (function () {
   // ---- Respuestas ---------------------------------------------------------
   /** A tiempo o con atraso, según la hora en que se CAPTURÓ (no la de llegada al servidor). */
   function evaluarEstado(inst, capturadoISO) {
+    if (inst.sin_hora === 'SI') return { estado: 'HECHA', minutos_atraso: 0 }; // la tarea no tiene hora de término: no hay atraso posible
     var atraso = Math.ceil((new Date(capturadoISO) - new Date(inst.vence_a)) / 60000);
     return atraso > 0 ? { estado: 'HECHA_ATRASO', minutos_atraso: atraso } : { estado: 'HECHA', minutos_atraso: 0 };
   }
